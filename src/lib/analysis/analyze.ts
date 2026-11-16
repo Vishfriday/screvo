@@ -299,8 +299,8 @@ export async function runAnalysis(opts: {
     stage: "reasoning",
     note:
       mode === "demo"
-        ? `${ANALYSIS_MODEL} is cutting a one-minute demo`
-        : `${ANALYSIS_MODEL} is splitting it into steps`,
+        ? "Screvo is cutting a one-minute demo"
+        : "Screvo is splitting it into steps",
   });
   const result = await callClaude(opts.anthropicKey, frames, transcript, opts.durationSec, mode, opts.fileName);
 

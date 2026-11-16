@@ -22,7 +22,7 @@ export function Timeline() {
   const {
     editing, playhead, seek, timelinePxPerSec, setTimelineZoom,
     selectedClipId, selectClip, setSelectedTrack,
-    deleteClip, splitFlashAt,
+    deleteClip, splitFlashAt, openPanel,
   } = useStore();
   const p = editing();
   const pxps = timelinePxPerSec;
@@ -167,12 +167,24 @@ export function Timeline() {
                 />
               )}
 
+              {/* where footage was cut out: tap one to see what can be put back */}
+              {(p.removed ?? []).map((r, i) => (
+                <Pressable
+                  key={r.id ?? i}
+                  onPress={() => openPanel("removed")}
+                  hitSlop={8}
+                  style={{ position: "absolute", left: GUTTER + r.at * pxps - 5, top: 24, width: 10, height: TRACK_H, alignItems: "center" }}
+                >
+                  <View style={styles.cutMark} />
+                  <View style={styles.cutLine} />
+                </Pressable>
+              ))}
             </View>
           </ScrollView>
         </View>
       </GestureDetector>
 
-      <Text style={styles.hint}>Drag the ruler to scrub · tap a clip to select · pinch to zoom</Text>
+      <Text style={styles.hint}>Drag the ruler to scrub · tap a clip to select · pinch to zoom{p.removed?.length ? " · ◆ marks a cut you can put back" : ""}</Text>
     </View>
   );
 }
@@ -186,5 +198,7 @@ const styles = StyleSheet.create({
   trackLabel: { position: "absolute", left: 0, width: GUTTER, height: TRACK_H, justifyContent: "center", paddingLeft: 12, backgroundColor: colors.ink900, zIndex: 5 },
   block: { position: "absolute", top: 3, height: TRACK_H - 6, borderRadius: 6, paddingHorizontal: 6, justifyContent: "center", overflow: "hidden" },
   blockText: { color: "#fff", fontSize: 9, fontWeight: "700" },
+  cutMark: { width: 8, height: 8, borderRadius: 2, backgroundColor: colors.teal, transform: [{ rotate: "45deg" }], marginTop: -4 },
+  cutLine: { width: 2, flex: 1, backgroundColor: colors.teal, opacity: 0.7 },
   hint: { color: colors.ink600, fontSize: 10, textAlign: "center", paddingVertical: 6 },
 });

@@ -24,6 +24,8 @@ module.exports = {
   },
   plugins: [
     "expo-router",
+    // Android's "Bold font" setting otherwise clips the end of labels
+    "./plugins/withNoFontWeightAdjustment",
     // expo-splash-screen is left out on purpose: with no logo asset it emits a
     // reference to @drawable/splashscreen_logo that nothing generates, and
     // resource linking fails. The dark splash comes from backgroundColor above.

@@ -364,7 +364,7 @@ export default function Create() {
             <View style={{ flex: 1 }}>
               <Text style={styles.choiceTitle}>Analyse it with AI</Text>
               <Text style={styles.choiceBody}>
-                Claude Opus watches the footage, splits it into steps, writes the narration and
+                Screvo watches the footage, splits it into steps, writes the narration and
                 places the zooms. Takes a minute or two.
               </Text>
             </View>

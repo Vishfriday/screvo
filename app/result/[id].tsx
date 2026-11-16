@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable, ScrollView } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BlurView } from "expo-blur";
-import { X, Check, Play, Pause, Maximize2, Sparkles, Wand2, Download, Megaphone } from "lucide-react-native";
+import { X, Check, Play, Pause, Maximize2, Sparkles, Wand2, Download, Megaphone, AlertTriangle, RotateCcw } from "lucide-react-native";
 import Slider from "@react-native-community/slider";
 import { VideoStage } from "@/components/editor/VideoStage";
 import { useStore } from "@/store/useStore";
@@ -23,25 +23,35 @@ export default function GeneratedResult() {
   const toast = useStore((s) => s.toast);
   const clock = useLocalClock(project?.durationSec ?? 1);
 
-  // a demo is cut from the same footage, so it needs the source and Claude
+  const setStatus = useStore((s) => s.setStatus);
+  const failedAnalysis = !!project?.analysisError;
+  const retryAnalysis = () => {
+    if (!project) return;
+    setStatus(project.id, "processing");
+    router.replace(`/processing/${project.id}`);
+  };
+
+  // a demo is cut from the same footage, so it needs the source and the AI
   const canMakeDemo = !!project?.sourceUri && project?.videoType !== "demo";
 
   /** Starts a second project: the same recording, cut as a one-minute pitch. */
   const makeDemo = () => {
     if (!project?.sourceUri) return;
     if (!keys.anthropic) {
-      toast("Add an Anthropic key in Profile — a demo needs Claude to write the pitch", "error");
+      toast("Add an Anthropic key in Profile — a demo needs AI to write the pitch", "error");
       return;
     }
+    // the demo starts from the whole recording, not this edit's cut-down length
+    const fullLength = project.durationSec + (project.removed ?? []).reduce((a, r) => a + r.len, 0);
     const demoId = createProject({
       name: `${project.name} — demo`,
       status: "processing",
       source: project.source ?? "screen",
       sourceUri: project.sourceUri,
       videoType: "demo",
-      durationSec: project.durationSec,
+      durationSec: fullLength,
       clips: [
-        { id: `clip_${Date.now()}`, track: "video" as const, start: 0, duration: project.durationSec, label: "Source video", frame: 0, color: "#5B5FD1", speed: 1, volume: 1 },
+        { id: `clip_${Date.now()}`, track: "video" as const, start: 0, duration: fullLength, label: "Source video", frame: 0, color: "#5B5FD1", speed: 1, volume: 1 },
       ],
       thumbnailFrame: 0,
       touchpoints: [],
@@ -65,10 +75,17 @@ export default function GeneratedResult() {
         <Pressable onPress={() => router.replace("/")} style={styles.iconRound}>
           <X size={18} color="#fff" />
         </Pressable>
-        <View style={styles.doneBadge}>
-          <Check size={13} color={colors.teal} />
-          <Text style={{ color: colors.teal, fontSize: 11, fontWeight: "800" }}>Video generated</Text>
-        </View>
+        {failedAnalysis ? (
+          <View style={[styles.doneBadge, styles.sampleBadge]}>
+            <AlertTriangle size={13} color="#FCA5A5" />
+            <Text style={{ color: "#FCA5A5", fontSize: 11, fontWeight: "800" }}>Sample result</Text>
+          </View>
+        ) : (
+          <View style={styles.doneBadge}>
+            <Check size={13} color={colors.teal} />
+            <Text style={{ color: colors.teal, fontSize: 11, fontWeight: "800" }}>Video generated</Text>
+          </View>
+        )}
         <View style={{ width: 36 }} />
       </View>
 
@@ -112,6 +129,22 @@ export default function GeneratedResult() {
         </View>
 
         <Text style={styles.title}>{project.name}</Text>
+        {failedAnalysis ? (
+          // the steps and summary below are the built-in sample, not this video
+          <View style={styles.failCard}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <AlertTriangle size={14} color="#FCA5A5" />
+              <Text style={{ color: "#FCA5A5", fontSize: 12, fontWeight: "800" }}>The AI analysis didn't finish</Text>
+            </View>
+            <Text style={{ color: colors.ink200, fontSize: 12, lineHeight: 18 }}>
+              The steps and summary below are a sample, not your video. {project.analysisError}
+            </Text>
+            <Pressable onPress={retryAnalysis} style={styles.retryBtn}>
+              <RotateCcw size={13} color="#fff" />
+              <Text style={{ color: "#fff", fontSize: 12, fontWeight: "800" }}>Try the analysis again</Text>
+            </Pressable>
+          </View>
+        ) : null}
         <View style={styles.summaryCard}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 }}>
             <Sparkles size={12} color={colors.brand200} />
@@ -181,6 +214,9 @@ const styles = StyleSheet.create({
   chapBadge: { color: "#fff", fontSize: 10, fontWeight: "700", backgroundColor: "rgba(0,0,0,0.4)", paddingHorizontal: 6, borderRadius: 4, overflow: "hidden" },
   ctrlBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.08)", alignItems: "center", justifyContent: "center" },
   title: { color: "#fff", fontSize: 20, fontWeight: "900", marginTop: 24, letterSpacing: -0.4 },
+  sampleBadge: { backgroundColor: "rgba(229,72,77,0.15)" },
+  failCard: { marginTop: 8, borderRadius: 18, borderWidth: 1, borderColor: "rgba(229,72,77,0.35)", backgroundColor: "rgba(229,72,77,0.08)", padding: 14, gap: 8 },
+  retryBtn: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", backgroundColor: "rgba(255,255,255,0.1)", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   summaryCard: { marginTop: 8, borderRadius: 18, borderWidth: 1, borderColor: "rgba(91,95,209,0.25)", backgroundColor: "rgba(91,95,209,0.1)", padding: 14 },
   chaptersLabel: { color: "#fff", fontSize: 13, fontWeight: "800", marginTop: 20, marginBottom: 8 },
   chapRow: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "rgba(255,255,255,0.03)", borderRadius: 18, padding: 10, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)" },

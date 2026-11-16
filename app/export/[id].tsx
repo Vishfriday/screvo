@@ -160,7 +160,7 @@ export default function ExportScreen() {
               <Thumb frame={project.thumbnailFrame} style={{ width: 56 }} />
               <View style={{ flex: 1 }}>
                 <Text style={{ color: "#fff", fontWeight: "800", fontSize: 14 }} numberOfLines={1}>{project.name}</Text>
-                <Text style={{ color: colors.ink400, fontSize: 11 }}>{project.chapters.length} chapters · {project.durationSec}s</Text>
+                <Text style={{ color: colors.ink400, fontSize: 11 }}>{project.chapters.length} {project.chapters.length === 1 ? "chapter" : "chapters"} · {fmtTime(project.durationSec)}</Text>
               </View>
             </View>
 

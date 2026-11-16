@@ -5,7 +5,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import {
   Scissors, Ruler, Trash2, Gauge, Volume2, Crop, Type, Captions,
   Sparkles, Wand2, ZoomIn, Layers, ArrowLeftRight, Fingerprint, Droplet, Bot,
-  MousePointerClick, Shapes, BrainCircuit, MicVocal, Music, Clapperboard, Sparkle, Waves,
+  MousePointerClick, Shapes, BrainCircuit, MicVocal, Music, Clapperboard, Sparkle, Waves, ArchiveRestore,
 } from "lucide-react-native";
 import { useStore } from "@/store/useStore";
 import { colors } from "@/theme/tokens";
@@ -41,6 +41,10 @@ export function EditingToolbar() {
     { id: "split", label: "Split", Icon: Scissors, run: () => splitClipAtPlayhead(), accent: "#5B5FD1" },
     { id: "trim", label: "Trim", Icon: Ruler, run: () => openPanel("trim") },
     { id: "delete", label: "Delete", Icon: Trash2, run: withClip((id) => deleteClip(id), "delete") },
+    // only once something has been cut, so there is something to put back
+    ...(project?.removed?.length
+      ? [{ id: "removed", label: "Removed", Icon: ArchiveRestore, run: () => openPanel("removed"), accent: "#3FD1CC" }]
+      : []),
     { id: "speed", label: "Speed", Icon: Gauge, run: () => openPanel("speed"), accent: "#FD9D43" },
     { id: "intro", label: "Intro", Icon: Clapperboard, run: () => openPanel("intro"), accent: "#EDBF1B" },
     { id: "music", label: "Music", Icon: Music, run: () => openPanel("music"), accent: "#3FD1CC" },

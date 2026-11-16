@@ -6,7 +6,6 @@ import { Mic, Send, Keyboard, ShieldAlert, Headphones, Settings, Scissors, Ruler
 import { useAskScrevoCore, FollowUpChips } from "./AskScrevo";
 import type { MicAccess } from "@/hooks/useMicAccess";
 import { useStore } from "@/store/useStore";
-import { OPUS_MODEL } from "@/lib/opus";
 import { colors } from "@/theme/tokens";
 
 /** Connected mic chip — sits above the video preview. */
@@ -171,7 +170,7 @@ export function VoiceCommandPanel({ mic, autoStart }: { mic: MicAccess; autoStar
 
           <Text style={styles.status} numberOfLines={1}>
             {thinking
-              ? `${OPUS_MODEL} is working…`
+              ? "Screvo is working…"
               : listening
                 ? "Go ahead…"
                 : value

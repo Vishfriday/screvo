@@ -178,7 +178,7 @@ export async function analyseLocally(opts: {
     result: {
       // left empty so the project keeps the name it already has
       title: "",
-      summary: `${steps.length} step${steps.length === 1 ? "" : "s"} found by watching for screen changes across ${frames.length} sampled frames. Add an Anthropic key in Profile to have Claude name and narrate them.`,
+      summary: `${steps.length} step${steps.length === 1 ? "" : "s"} found by watching for screen changes across ${frames.length} sampled frames. Add an Anthropic key in Profile to have the AI name and narrate them.`,
       steps,
       keyMoments: [],
       recommendations: [],

@@ -829,7 +829,7 @@ export function AIEditPanel() {
     <View>
       <View style={styles.aiBanner}>
         <Sparkles size={14} color={colors.brand200} />
-        <Text style={{ color: colors.brand200, fontSize: 12, flex: 1 }}>Claude Opus reviewed your timeline and found {visible.length} improvement{visible.length === 1 ? "" : "s"}.</Text>
+        <Text style={{ color: colors.brand200, fontSize: 12, flex: 1 }}>Screvo reviewed your timeline and found {visible.length} improvement{visible.length === 1 ? "" : "s"}.</Text>
       </View>
       {visible.map((r) => (
         <View key={r.id} style={styles.recCard}>

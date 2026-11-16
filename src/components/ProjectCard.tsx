@@ -32,7 +32,7 @@ export function ProjectCard({ project, onMenu }: { project: Project; onMenu?: (p
               <Clock3 size={11} color={colors.ink400} />
               <Text style={styles.metaText}>{fmtTime(project.durationSec)}</Text>
               <Layers size={11} color={colors.ink400} style={{ marginLeft: 8 }} />
-              <Text style={styles.metaText}>{project.chapters.length} chapters</Text>
+              <Text style={styles.metaText}>{project.chapters.length} {project.chapters.length === 1 ? "chapter" : "chapters"}</Text>
             </View>
           </View>
           {onMenu && (

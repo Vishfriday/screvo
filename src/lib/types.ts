@@ -16,6 +16,41 @@ export interface Touchpoint {
   key?: boolean;
 }
 
+/** A stretch of recording taken out of the timeline, archived so it can be put back. */
+export interface RemovedSpan {
+  /** older projects stored holes without one; the store fills it in on load */
+  id?: string;
+  /** timeline seconds where the hole sits */
+  at: number;
+  /** seconds of recording it skips */
+  len: number;
+  /** what took it out */
+  reason?: "summary" | "step" | "clip" | "trim";
+  /** a name for the archive list, e.g. the deleted step's name */
+  label?: string;
+  removedAt?: number;
+  /** what lived inside the span, with times relative to its start */
+  content?: {
+    clips: Clip[];
+    effects: Effect[];
+    subtitles: SubtitleCue[];
+    chapters: Chapter[];
+    touchpoints: Touchpoint[];
+    script: ScriptSegment[];
+    /** holes that were already inside this one when it was cut */
+    nested: RemovedSpan[];
+  };
+  /** the original shape of items the cut only shortened, relative to `at` */
+  clipped?: {
+    layer: "clips" | "effects" | "subtitles" | "chapters";
+    id: string;
+    start: number;
+    duration: number;
+    /** the cut fell entirely inside this item */
+    across?: boolean;
+  }[];
+}
+
 export type TrackKind = "video" | "audio" | "subtitles" | "effects" | "animations";
 
 export interface Clip {
@@ -153,9 +188,10 @@ export interface Project {
    *  When set, the editor plays this video instead of the synthetic demo frames. */
   sourceUri?: string;
   durationSec: number;
-  /** spans that deleting a step took out of the timeline, so playback skips
-   *  them in the source footage. Timeline seconds, ascending. */
-  removed?: { at: number; len: number }[];
+  /** spans taken out of the timeline (a summary, a deleted step or clip, a
+   *  trim), so playback skips them in the source footage. In source order, so
+   *  `at` is ascending. Each keeps what was cut with it so it can be put back. */
+  removed?: RemovedSpan[];
   /** the spans of the SOURCE this edit keeps, in order — what an export writes */
   cut?: { start: number; end: number }[];
   /** how fast the finished video plays. The timeline stays in 1x seconds; this
@@ -171,6 +207,9 @@ export interface Project {
    *  the Crop panel clears this and the shape stops moving on its own. */
   aspectAuto?: boolean;
   summary: string;
+  /** set when the AI analysis failed and a sample result stands in for it,
+   *  so the result screen can say so instead of presenting the sample as real */
+  analysisError?: string;
   thumbnailFrame: number;
   chapters: Chapter[];
   clips: Clip[];

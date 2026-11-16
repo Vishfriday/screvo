@@ -7,7 +7,7 @@ import { Mic, Send, Sparkles, Keyboard, X } from "lucide-react-native";
 import { Sheet } from "../ui/Sheet";
 import { useStore } from "@/store/useStore";
 import {
-  interpretCommand, followUpFor, fallbackFollowUp, ASK_EXAMPLES, VOICE_HEARD, OPUS_MODEL,
+  interpretCommand, followUpFor, fallbackFollowUp, ASK_EXAMPLES, VOICE_HEARD,
   type FollowUp, type FollowUpOption,
 } from "@/lib/opus";
 import { colors } from "@/theme/tokens";
@@ -213,7 +213,7 @@ export function AskScrevoSheet() {
           <Mic size={30} color="#fff" />
         </Pressable>
         <Text style={styles.status}>
-          {thinking ? `${OPUS_MODEL} is working…` : listening ? "Go ahead…" : value ? `"${value}"` : "Speak or pick an example"}
+          {thinking ? "Screvo is working…" : listening ? "Go ahead…" : value ? `"${value}"` : "Speak or pick an example"}
         </Text>
         {value && !thinking ? (
           <Pressable onPress={() => setValue("")} style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 }}>
@@ -240,7 +240,7 @@ export function AskScrevoSheet() {
 
       <View style={styles.explainer}>
         <Text style={{ color: colors.ink400, fontSize: 11, lineHeight: 17 }}>
-          Screvo sends your command and the current timeline to {OPUS_MODEL}, which returns a list of editing operations.
+          Screvo sends your command and the current timeline to the AI, which returns a list of editing operations.
           You review the result and choose Keep or Undo.
         </Text>
       </View>

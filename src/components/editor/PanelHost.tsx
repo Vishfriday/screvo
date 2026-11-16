@@ -8,6 +8,7 @@ import {
 } from "./panels/all";
 import { IntroPanel, MusicPanel } from "./panels/media";
 import { NoisePanel } from "./panels/noise";
+import { RemovedPanel } from "./panels/removed";
 import { LivePreview } from "./LivePreview";
 import { ReframePreview } from "./ReframePreview";
 
@@ -17,6 +18,7 @@ const REGISTRY: Record<
   string,
   { title: string; subtitle: string; C: React.ComponentType; size: "md" | "lg"; preview?: React.ComponentType }
 > = {
+  removed: { title: "Removed", subtitle: "Cut footage you can put back", C: RemovedPanel, size: "lg" },
   trim: { title: "Trim", subtitle: "Adjust clip in / out points", C: TrimPanel, size: "md" },
   speed: { title: "Speed", subtitle: "Play the video faster or slower", C: SpeedPanel, size: "lg" },
   intro: { title: "Intro & Title", subtitle: "An opening card from a template", C: IntroPanel, size: "lg" },
@@ -34,7 +36,7 @@ const REGISTRY: Record<
   text: { title: "Text", subtitle: "Overlays & vertical text", C: TextPanel, size: "lg" },
   subtitles: { title: "Subtitles", subtitle: "Captions & smart highlighters", C: SubtitlePanel, size: "lg" },
   cta: { title: "CTA", subtitle: "Call-to-action layer", C: CTAPanel, size: "lg" },
-  aiedit: { title: "AI Edit", subtitle: "Claude Opus recommendations", C: AIEditPanel, size: "lg" },
+  aiedit: { title: "AI Edit", subtitle: "AI recommendations", C: AIEditPanel, size: "lg" },
   script: { title: "Script & Voiceover", subtitle: "AI narration you control", C: ScriptPanel, size: "lg" },
   assets: { title: "Assets", subtitle: "Icons, shapes, stickers & more", C: AssetsPanel, size: "lg" },
 };

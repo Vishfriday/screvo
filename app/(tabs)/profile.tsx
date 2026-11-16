@@ -88,7 +88,7 @@ export default function Profile() {
       <SectionTitle>AI keys</SectionTitle>
       <Card style={{ padding: 16, gap: 12 }}>
         <Text style={{ color: colors.ink400, fontSize: 12, lineHeight: 18 }}>
-          Screvo reads frames and speech from your recording on this device, then calls Claude Opus to
+          Screvo reads frames and speech from your recording on this device, then calls the AI model to
           analyse them. Keys are stored on this device only — fine while you're testing, not safe to ship.
         </Text>
         <View style={{ gap: 6 }}>
@@ -197,7 +197,7 @@ export default function Profile() {
         <RotateCcw size={15} color={colors.ink300} />
         <Text style={{ color: colors.ink300, fontSize: 13, fontWeight: "700" }}>Reset demo data</Text>
       </Pressable>
-      <Text style={{ color: colors.ink600, fontSize: 11, textAlign: "center", marginTop: 12 }}>Screvo v1.0.0 · Powered by Claude Opus</Text>
+      <Text style={{ color: colors.ink600, fontSize: 11, textAlign: "center", marginTop: 12 }}>Screvo v1.0.0</Text>
 
       {/* --- sheets --- */}
       <Sheet open={sheet === "voice"} onClose={() => setSheet(null)} title="Voice Settings" subtitle="Default narration voice">

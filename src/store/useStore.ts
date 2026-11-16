@@ -17,11 +17,13 @@ import type {
   Intro,
   MusicBed,
   AudioSettings,
+  RemovedSpan,
 } from "@/lib/types";
 import type { AnalysisResult, TranscriptSegment } from "@/lib/analysis/types";
 import { addPauses } from "@/lib/script";
 import { makeDemoProjects } from "@/data/demoProjects";
 import { chapterAccents } from "@/theme/tokens";
+import { removeSpan, restoreSpan, ensureSpanIds, spanTitle, type RemoveMeta } from "@/lib/removed";
 
 const clone = <T,>(v: T): T =>
   typeof structuredClone === "function" ? structuredClone(v) : JSON.parse(JSON.stringify(v));
@@ -44,29 +46,6 @@ const syncVoiceClips = (p: Project): Clip[] => {
       meta: { vo: seg.id },
     }));
   return [...kept, ...made];
-};
-
-/** removes the span [s, e) from a list of timed items, pulling what follows earlier */
-const cutSpan = <T extends { start: number; duration: number }>(list: T[], s: number, e: number): T[] => {
-  const len = e - s;
-  const out: T[] = [];
-  for (const it of list) {
-    const a = it.start;
-    const b = it.start + it.duration;
-    if (b <= s + 0.001) {
-      out.push(it);
-    } else if (a >= e - 0.001) {
-      it.start = a - len;
-      out.push(it);
-    } else {
-      const keep = Math.max(0, s - a) + Math.max(0, b - e);
-      if (keep < 0.08) continue; // it lived entirely inside the deleted step
-      it.start = Math.min(a, s);
-      it.duration = keep;
-      out.push(it);
-    }
-  }
-  return out;
 };
 
 export interface PendingAI {
@@ -110,7 +89,8 @@ interface StoreState {
 
   // ---- project CRUD
   getProject: (id: string) => Project | undefined;
-  applyAIGeneration: (id: string) => void;
+  /** fills a project with the sample result; `error` says why the real analysis is not there */
+  applyAIGeneration: (id: string, error?: string) => void;
   /** where the last cut landed, so the timeline can flash it briefly */
   splitFlashAt: number | null;
   /** the most recent cut, kept until dismissed so it can be promoted to a step */
@@ -124,6 +104,8 @@ interface StoreState {
   addStepAfter: (id: string) => void;
   /** removes a step and its footage, pulling the rest of the walkthrough earlier */
   deleteStep: (id: string) => void;
+  /** puts an archived cut back where it was taken out */
+  restoreRemoved: (spanId: string) => void;
   /** stores a generated voice-over clip, and its length, against one script segment */
   setSegmentAudio: (segId: string, uri: string, dur?: number) => void;
   /** drops every generated voice-over clip and its timeline row */
@@ -256,35 +238,11 @@ interface StoreState {
  * Every layer shifts back over the hole and, crucially, the span is recorded in
  * `removed` — that list is what playback and the exporter read to skip the
  * footage. An edit that only shortens a clip's bar changes the timeline picture
- * and nothing else: the video still plays and still exports in full.
+ * and nothing else: the video still plays and still exports in full. What was
+ * cut is archived with the span, so it can be put back later.
  */
-function removeTimelineSpan(d: Project, s: number, e: number) {
-  const len = e - s;
-  if (len <= 0.01) return;
-  d.clips = cutSpan(d.clips, s, e);
-  d.effects = cutSpan(d.effects, s, e);
-  d.subtitles = cutSpan(d.subtitles, s, e);
-  d.touchpoints = d.touchpoints
-    .filter((tp) => tp.t < s || tp.t >= e)
-    .map((tp) => (tp.t >= e ? { ...tp, t: tp.t - len } : tp));
-  d.script = d.script
-    .filter((sg) => sg.start < s || sg.start >= e)
-    .map((sg) => (sg.start >= e ? { ...sg, start: sg.start - len } : sg));
-  d.chapters = d.chapters
-    .map((c) => {
-      const a = c.start;
-      const b = c.start + c.duration;
-      if (b <= s + 0.001) return c;
-      if (a >= e - 0.001) return { ...c, start: a - len };
-      const keep = Math.max(0, s - a) + Math.max(0, b - e);
-      return { ...c, start: Math.min(a, s), duration: Math.max(0.3, keep) };
-    })
-    .filter((c) => c.duration > 0.08);
-  d.durationSec = Math.max(0.5, d.durationSec - len);
-  const removed = (d.removed ?? []).map((r) => (r.at > s ? { ...r, at: Math.max(0, r.at - len) } : r));
-  removed.push({ at: s, len });
-  removed.sort((a, b) => a.at - b.at);
-  d.removed = removed;
+function removeTimelineSpan(d: Project, s: number, e: number, meta: RemoveMeta) {
+  removeSpan(d, s, e, meta);
 }
 
 const DEFAULT_PXPS = 46;
@@ -393,7 +351,7 @@ export const useStore = create<StoreState>()(
 
         getProject: (id) => get().projects.find((p) => p.id === id),
 
-        applyAIGeneration: (id) => {
+        applyAIGeneration: (id, error) => {
           const src = makeDemoProjects()[0]; // flagship carries a full AI result
           set({
             projects: get().projects.map((p) => {
@@ -412,6 +370,7 @@ export const useStore = create<StoreState>()(
                 status: "ready",
                 durationSec: dur,
                 summary: src.summary,
+                analysisError: error,
                 thumbnailFrame: real ? p.thumbnailFrame : 2,
                 chapters: real ? fit(clone(src.chapters)) : clone(src.chapters),
                 clips: real
@@ -511,6 +470,7 @@ export const useStore = create<StoreState>()(
                 analysed: true,
                 name: generic && result.title ? result.title : p.name,
                 summary: result.summary,
+                analysisError: undefined,
                 chapters,
                 subtitles,
                 script,
@@ -531,7 +491,7 @@ export const useStore = create<StoreState>()(
               // The cut keeps only the chosen spans. Everything between them is
               // removed, and `removed` tells playback how far to jump ahead in the
               // source so the gaps are never seen.
-              const removed: { at: number; len: number }[] = [];
+              const removed: RemovedSpan[] = [];
               const chapters: Chapter[] = [];
               const script: ScriptSegment[] = [];
               let timeline = 0;
@@ -539,7 +499,15 @@ export const useStore = create<StoreState>()(
 
               beats.forEach((b, i) => {
                 const gap = Math.max(0, b.start - sourceCursor);
-                if (gap > 0.05) removed.push({ at: Math.round(timeline * 100) / 100, len: gap });
+                if (gap > 0.05)
+                  removed.push({
+                    id: uid("cut"),
+                    at: Math.round(timeline * 100) / 100,
+                    len: gap,
+                    reason: "summary",
+                    label: i === 0 ? `Before “${b.name}”` : `Between “${beats[i - 1].name}” and “${b.name}”`,
+                    removedAt: Date.now(),
+                  });
                 const length = Math.max(0.5, b.end - b.start);
                 const chapterId = uid("ch");
                 chapters.push({
@@ -563,6 +531,18 @@ export const useStore = create<StoreState>()(
               });
 
               const dur = Math.round(timeline * 100) / 100;
+              // the end of the recording the summary left off is archived too,
+              // when the real length is known
+              const tail = p.sourceUri ? p.durationSec - sourceCursor : 0;
+              if (tail > 0.5)
+                removed.push({
+                  id: uid("cut"),
+                  at: dur,
+                  len: Math.round(tail * 100) / 100,
+                  reason: "summary",
+                  label: `After “${beats[beats.length - 1].name}”`,
+                  removedAt: Date.now(),
+                });
               /** a source instant, expressed on the cut's own clock */
               const onCut = (t: number) => {
                 let acc = 0;
@@ -596,6 +576,7 @@ export const useStore = create<StoreState>()(
                 videoType: "demo" as const,
                 name: result.title || p.name,
                 summary: result.summary,
+                analysisError: undefined,
                 durationSec: dur,
                 removed,
                 cut: beats.map((b) => ({ start: b.start, end: b.end })),
@@ -1028,28 +1009,23 @@ export const useStore = create<StoreState>()(
           const s = ch.start;
           const len = ch.duration;
           const e = s + len;
-          commit("Delete step", (d) => {
-            d.clips = cutSpan(d.clips, s, e);
-            d.effects = cutSpan(d.effects, s, e);
-            d.subtitles = cutSpan(d.subtitles, s, e);
-            d.touchpoints = d.touchpoints
-              .filter((tp) => tp.t < s || tp.t >= e)
-              .map((tp) => (tp.t >= e ? { ...tp, t: tp.t - len } : tp));
-            d.script = d.script
-              .filter((sg) => sg.chapterId !== id && (sg.start < s || sg.start >= e))
-              .map((sg) => (sg.start >= e ? { ...sg, start: sg.start - len } : sg));
-            d.chapters = d.chapters
-              .filter((c) => c.id !== id)
-              .map((c) => (c.start >= e - 0.001 ? { ...c, start: c.start - len } : c));
-            d.durationSec = Math.max(0.5, d.durationSec - len);
-            const removed = (d.removed ?? []).map((r) => (r.at > s ? { ...r, at: Math.max(0, r.at - len) } : r));
-            removed.push({ at: s, len });
-            removed.sort((a, b) => a.at - b.at);
-            d.removed = removed;
-          });
+          commit("Delete step", (d) => removeTimelineSpan(d, s, e, { reason: "step", label: ch.name }));
           set({ selectedClipId: null, lastCutAt: null, splitFlashAt: null });
           get().seek(Math.max(0, s - 0.05));
-          get().toast(`Step deleted — ${len.toFixed(1)}s removed`, "success");
+          get().toast(`Step deleted — ${len.toFixed(1)}s kept under Removed`, "success");
+        },
+
+        restoreRemoved: (spanId) => {
+          const p = get().editing();
+          const span = p?.removed?.find((r) => r.id === spanId);
+          if (!p || !span) return;
+          // its own label, so putting back two cuts in a row is two undo steps
+          commit(`Put back ${spanId}`, (d) => {
+            restoreSpan(d, spanId);
+          });
+          set({ selectedClipId: null, lastCutAt: null });
+          get().seek(span.at);
+          get().toast(`Put back ${span.len.toFixed(1)}s — ${spanTitle(span)}`, "success");
         },
 
 
@@ -1171,13 +1147,13 @@ export const useStore = create<StoreState>()(
           if (side === "start" && deltaSec > 0) {
             const take = Math.min(deltaSec, c.duration - 0.3);
             if (take <= 0.01) return;
-            commit("Trim clip", (d) => removeTimelineSpan(d, c.start, c.start + take));
+            commit("Trim clip", (d) => removeTimelineSpan(d, c.start, c.start + take, { reason: "trim", label: `Trimmed from ${c.label}` }));
             get().seek(Math.max(0, c.start));
           } else if (side === "end" && deltaSec < 0) {
             const take = Math.min(-deltaSec, c.duration - 0.3);
             if (take <= 0.01) return;
             const from = c.start + c.duration - take;
-            commit("Trim clip", (d) => removeTimelineSpan(d, from, from + take));
+            commit("Trim clip", (d) => removeTimelineSpan(d, from, from + take, { reason: "trim", label: `Trimmed from ${c.label}` }));
             get().seek(Math.max(0, from - 0.05));
           } else {
             get().toast("Trimming only removes footage — it cannot add it back", "error");
@@ -1189,10 +1165,10 @@ export const useStore = create<StoreState>()(
           const c = p?.clips.find((x) => x.id === id);
           if (!c) return;
           const len = c.duration;
-          commit("Delete clip", (d) => removeTimelineSpan(d, c.start, c.start + c.duration));
+          commit("Delete clip", (d) => removeTimelineSpan(d, c.start, c.start + c.duration, { reason: "clip", label: c.label }));
           set({ selectedClipId: null, lastCutAt: null });
           get().seek(Math.max(0, c.start - 0.05));
-          get().toast(`Clip deleted — ${len.toFixed(1)}s removed`, "success");
+          get().toast(`Clip deleted — ${len.toFixed(1)}s kept under Removed`, "success");
         },
 
         duplicateClip: (id) => {
@@ -1507,7 +1483,11 @@ export const useStore = create<StoreState>()(
         defaultAspect: s.defaultAspect,
       }),
       onRehydrateStorage: () => (state) => {
-        if (state) state.hydrated = true;
+        if (state) {
+          // holes recorded before the archive existed get ids so they can be put back
+          state.projects = state.projects.map(ensureSpanIds);
+          state.hydrated = true;
+        }
       },
     },
   ),

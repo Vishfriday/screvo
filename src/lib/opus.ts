@@ -12,6 +12,7 @@
 // ---------------------------------------------------------------------------
 import type { Project, AIRecommendation, SubtitleCue } from "./types";
 import type { useStore } from "@/store/useStore";
+import { removeSpan } from "./removed";
 
 type Store = ReturnType<typeof useStore.getState>;
 
@@ -84,12 +85,10 @@ export function generateRecommendations(p: Project, s: Store): AIRecommendation[
       tool: "chapter",
       apply: () =>
         s.commit("AI: tighten hook", (d) => {
+          // really takes the footage out (so export drops it too), and keeps it
+          // under Removed so it can be put back
           const c = d.chapters[0];
-          const cut = c.duration - 8;
-          c.duration = 8;
-          for (let i = 1; i < d.chapters.length; i++) d.chapters[i].start -= cut;
-          const vc = d.clips.find((x) => x.track === "video");
-          if (vc) vc.duration = Math.max(2, vc.duration - cut);
+          removeSpan(d, c.start + 8, c.start + c.duration, { reason: "trim", label: `End of “${c.name}” (AI tightened it)` });
         }),
     });
   }
@@ -332,17 +331,11 @@ export function interpretCommand(raw: string, p: Project, s: Store): CommandPlan
       steps: [`Locate the tail of the timeline`, `Trim ${n}s from the final clip`, "Pull the CTA in to match", "Preview"],
       run: (st) =>
         st.commit("AI: cut the end", (d) => {
-          const vids = d.clips.filter((c) => c.track === "video").sort((a, b) => a.start - b.start);
-          let remaining = n;
-          for (let i = vids.length - 1; i >= 0 && remaining > 0; i--) {
-            const take = Math.min(vids[i].duration - 0.3, remaining);
-            vids[i].duration -= take;
-            remaining -= take;
-          }
-          d.durationSec = Math.max(1, d.durationSec - n);
+          // a real cut, so export ends there too, kept under Removed
+          const take = Math.min(n, d.durationSec - 1);
+          if (take <= 0) return;
+          removeSpan(d, d.durationSec - take, d.durationSec, { reason: "trim", label: `Last ${n}s (Ask AI)` });
           d.effects.filter((e) => e.type === "cta").forEach((e) => (e.start = Math.max(0, d.durationSec - e.duration)));
-          const lastCh = d.chapters[d.chapters.length - 1];
-          if (lastCh) lastCh.duration = Math.max(2, lastCh.duration - n);
         }),
     };
   }
@@ -529,13 +522,8 @@ export function interpretCommand(raw: string, p: Project, s: Store): CommandPlan
       run: (st) =>
         st.commit("AI: shorten intro", (d) => {
           const c = d.chapters[0];
-          if (!c) return;
-          const cut = Math.max(0, c.duration - 8);
-          c.duration = 8;
-          for (let i = 1; i < d.chapters.length; i++) d.chapters[i].start -= cut;
-          const vc = d.clips.filter((x) => x.track === "video")[0];
-          if (vc) vc.duration = Math.max(2, vc.duration - cut);
-          d.durationSec = Math.max(1, d.durationSec - cut);
+          if (!c || c.duration <= 8) return;
+          removeSpan(d, c.start + 8, c.start + c.duration, { reason: "trim", label: `End of “${c.name}” (AI tightened it)` });
         }),
     };
   }

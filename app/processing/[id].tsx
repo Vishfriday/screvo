@@ -3,12 +3,23 @@ import { View, Text, StyleSheet, Pressable } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withRepeat, withTiming, Easing } from "react-native-reanimated";
 import { Check, Sparkles } from "lucide-react-native";
-import { PROCESSING_STAGES, OPUS_MODEL } from "@/lib/opus";
+import { PROCESSING_STAGES } from "@/lib/opus";
 import { useStore } from "@/store/useStore";
 import { runAnalysis } from "@/lib/analysis/analyze";
 import { analyseLocally } from "@/lib/analysis/changes";
 import { ProgressRing, ErrorState } from "@/components/ui/Misc";
 import { colors } from "@/theme/tokens";
+
+/** Turns an API failure into a sentence someone can act on. */
+function explainAnalysisError(e: any): string {
+  const status = e?.status;
+  if (status === 401) return "The Anthropic key in Profile was rejected. Paste a valid key under Profile → AI keys and try again.";
+  if (status === 403) return "The Anthropic key in Profile isn't allowed to use this model.";
+  if (status === 429) return "The Anthropic account hit its rate limit. Wait a minute and try again.";
+  if (status === 529 || (status >= 500 && status < 600)) return "The AI service is busy right now. Try again in a minute.";
+  if (status === 400 && /credit/i.test(e?.message ?? "")) return "The Anthropic account is out of credit.";
+  return e?.message ?? "unknown error";
+}
 
 export default function Processing() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -87,15 +98,18 @@ export default function Processing() {
             if (project?.videoType === "demo" && result.beats?.length) {
               applyDemoAnalysis(id, result);
               const cut = result.beats.reduce((a, b) => a + (b.end - b.start), 0);
-              toast(`Demo cut to ${Math.round(cut)}s across ${result.beats.length} beats`, "ai");
+              toast(`Demo cut to ${Math.round(cut)}s across ${result.beats.length} beats — the rest is kept under Removed`, "ai");
             } else {
               applyRealAnalysis(id, result, transcript);
             }
             notes.forEach((n) => toast(n, "error"));
           } catch (e: any) {
             if (cancelled) return;
-            toast(`Analysis failed — ${e?.message ?? "unknown error"}`, "error");
-            applyAIGeneration(id); // fall back to the sample cut rather than a dead end
+            const why = explainAnalysisError(e);
+            toast(`Analysis failed — ${why}`, "error");
+            // fall back to the sample cut rather than a dead end, but remember why
+            // so the result screen does not pass the sample off as this video
+            applyAIGeneration(id, why);
           }
         } else if (localOnly && local.current) {
           setLiveNote("Splitting it into steps");
@@ -111,8 +125,9 @@ export default function Processing() {
             );
           } catch (e: any) {
             if (cancelled) return;
-            toast(`Could not read this recording — ${e?.message ?? "unknown error"}`, "error");
-            applyAIGeneration(id);
+            const why = e?.message ?? "unknown error";
+            toast(`Could not read this recording — ${why}`, "error");
+            applyAIGeneration(id, `Could not read this recording — ${why}`);
           }
         } else {
           applyAIGeneration(id);
@@ -132,7 +147,7 @@ export default function Processing() {
       <View style={styles.root}>
         <ErrorState
           title="AI processing failed"
-          body="Claude Opus couldn't finish analyzing this video — the audio track looked corrupted. Your file is safe."
+          body="Screvo couldn't finish analyzing this video — the audio track looked corrupted. Your file is safe."
           actionLabel="Retry analysis"
           onAction={() => { setFailed(false); setStage(0); }}
           secondaryLabel="Back to Home"
@@ -178,11 +193,6 @@ export default function Processing() {
           ))}
         </View>
 
-        <View style={styles.opusPill}>
-          <Sparkles size={11} color={colors.brand200} />
-          <Text style={{ color: colors.ink400, fontSize: 10, fontWeight: "700" }}>Reasoning with {OPUS_MODEL}</Text>
-        </View>
-
         {!done && (
           <Pressable onPress={() => setFailed(true)} style={{ marginTop: 16 }}>
             <Text style={{ color: colors.ink600, fontSize: 10, fontWeight: "700" }}>Simulate a processing failure</Text>
@@ -198,5 +208,4 @@ const styles = StyleSheet.create({
   stageLabel: { color: "#fff", fontSize: 16, fontWeight: "800", marginTop: 28 },
   stageDetail: { color: colors.ink400, fontSize: 12, marginTop: 4 },
   tick: { width: 16, height: 16, borderRadius: 8, alignItems: "center", justifyContent: "center" },
-  opusPill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "rgba(255,255,255,0.05)", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, marginTop: 24 },
 });

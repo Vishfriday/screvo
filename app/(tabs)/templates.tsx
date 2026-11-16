@@ -106,7 +106,7 @@ export default function Templates() {
               </View>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <Layers size={13} color={colors.ink400} />
-                <Text style={{ color: colors.ink400, fontSize: 12 }}>{preview.chapters.length} chapters</Text>
+                <Text style={{ color: colors.ink400, fontSize: 12 }}>{preview.chapters.length} {preview.chapters.length === 1 ? "chapter" : "chapters"}</Text>
               </View>
             </View>
             <Text style={styles.structLabel}>CHAPTER STRUCTURE</Text>
