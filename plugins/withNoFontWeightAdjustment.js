@@ -6,14 +6,17 @@
  * weight the style asks for, but the TextView then draws it at the heavier,
  * wider weight, so the last letter or two fall outside the box: "0:29" shows
  * as "0:2", "Length" as "Lengt". Screvo already sets its own weights (most
- * labels are 700–800), so the activity draws text at exactly those weights and
- * every label fits the space it was measured for.
+ * labels are 700–800), so text is drawn at exactly those weights and every
+ * label fits the space it was measured for.
+ *
+ * Both contexts need it: React Native creates its views from the application
+ * context, and dialogs and system UI hang off the activity's.
  */
-const { withMainActivity } = require("@expo/config-plugins");
+const { withMainActivity, withMainApplication } = require("@expo/config-plugins");
 
 const MARKER = "// screvo: no font weight adjustment";
 
-const METHOD = `
+const method = (cls) => `
   ${MARKER}
   override fun attachBaseContext(newBase: android.content.Context) {
     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
@@ -26,21 +29,22 @@ const METHOD = `
   }
 `;
 
+function inject(src, classHead, label) {
+  if (src.language !== "kt") throw new Error(`withNoFontWeightAdjustment expects a Kotlin ${label}`);
+  if (src.contents.includes(MARKER)) return;
+  src.contents = src.contents.replace(classHead, (head) => head + method(label));
+  if (!src.contents.includes(MARKER)) {
+    throw new Error(`withNoFontWeightAdjustment could not find the ${label} class`);
+  }
+}
+
 module.exports = function withNoFontWeightAdjustment(config) {
-  return withMainActivity(config, (cfg) => {
-    const src = cfg.modResults;
-    if (src.language !== "kt") {
-      throw new Error("withNoFontWeightAdjustment expects a Kotlin MainActivity");
-    }
-    if (!src.contents.includes(MARKER)) {
-      src.contents = src.contents.replace(
-        /class MainActivity : ReactActivity\(\) \{\n/,
-        (head) => head + METHOD,
-      );
-      if (!src.contents.includes(MARKER)) {
-        throw new Error("withNoFontWeightAdjustment could not find the MainActivity class");
-      }
-    }
+  config = withMainActivity(config, (cfg) => {
+    inject(cfg.modResults, /class MainActivity : ReactActivity\(\) \{\n/, "MainActivity");
+    return cfg;
+  });
+  return withMainApplication(config, (cfg) => {
+    inject(cfg.modResults, /class MainApplication : Application\(\), ReactApplication \{\n/, "MainApplication");
     return cfg;
   });
 };
