@@ -14,13 +14,14 @@ import { colors } from "@/theme/tokens";
 
 export default function Templates() {
   const router = useRouter();
-  const { createProject, toast } = useStore();
+  const { createProject, toast, canCreateVideo } = useStore();
   const [cat, setCat] = useState("All");
   const [preview, setPreview] = useState<Template | null>(null);
 
   const list = useMemo(() => (cat === "All" ? templates : templates.filter((t) => t.category === cat)), [cat]);
 
   function useTemplate(t: Template) {
+    if (!canCreateVideo()) return;
     let cursor = 0;
     const chapters = t.chapters.map((c, i) => {
       const ch = { id: `tpl_ch_${i}_${Math.random().toString(36).slice(2, 6)}`, name: c.name, start: cursor, duration: c.duration, frame: i + 1, summary: "" };

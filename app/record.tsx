@@ -19,13 +19,15 @@ import { fmtTimeMs } from "@/lib/format";
 import { canCaptureScreen, startScreenCapture, stopScreenCapture } from "../modules/screvo-screen-capture";
 import type { Touchpoint } from "@/lib/types";
 import { colors } from "@/theme/tokens";
+import { BetaLimitReached, useVideosLeft } from "@/components/BetaLimit";
 
 interface Ripple { id: number; x: number; y: number }
 
 export default function RecordScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { createProject, toast } = useStore();
+  const { createProject, toast, canCreateVideo } = useStore();
+  const left = useVideosLeft();
   const captureQuality = useStore((s) => s.captureQuality);
   const setCaptureQuality = useStore((s) => s.setCaptureQuality);
 
@@ -106,6 +108,7 @@ export default function RecordScreen() {
   }
 
   async function importRecording(from: "library" | "files") {
+    if (!canCreateVideo()) return;
     if (from === "library") {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
@@ -132,6 +135,7 @@ export default function RecordScreen() {
 
   /** Screvo's own recorder: the system asks once, then the service captures. */
   async function startCapture() {
+    if (!canCreateVideo()) return;
     setCapturePending(true);
     try {
       // the recorder writes a mic track, which MediaRecorder refuses without
@@ -198,6 +202,23 @@ export default function RecordScreen() {
       touchpoints: tps.length ? tps.map((t, i) => ({ ...t, key: i % 2 === 0 })) : demo.touchpoints,
     });
     router.replace(`/processing/${id}`);
+  }
+
+  // Out of beta videos: nothing to start, unless a recording is already under
+  // way or waiting to be imported — that one was started inside the limit.
+  if (left === 0 && !capturing && state === "idle" && !pendingImport) {
+    return (
+      <View style={styles.root}>
+        <View style={[styles.topBar, { paddingTop: insets.top + 12 }]}>
+          <Pressable onPress={() => router.back()} style={styles.iconRound}>
+            <X size={18} color="#fff" />
+          </Pressable>
+        </View>
+        <View style={{ paddingHorizontal: 20 }}>
+          <BetaLimitReached />
+        </View>
+      </View>
+    );
   }
 
   if (mode === "capture") {

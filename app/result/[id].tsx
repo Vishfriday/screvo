@@ -35,8 +35,10 @@ export default function GeneratedResult() {
   const canMakeDemo = !!project?.sourceUri && project?.videoType !== "demo";
 
   /** Starts a second project: the same recording, cut as a one-minute pitch. */
+  const canCreateVideo = useStore((s) => s.canCreateVideo);
   const makeDemo = () => {
     if (!project?.sourceUri) return;
+    if (!canCreateVideo()) return;
     if (!keys.anthropic) {
       toast("Add an Anthropic key in Profile — a demo needs AI to write the pitch", "error");
       return;

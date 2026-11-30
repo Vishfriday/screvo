@@ -11,7 +11,7 @@ import { FolderOpen, Pencil, Copy, Share2, Download, Trash2 } from "lucide-react
 
 export function ProjectActionsSheet({ project, onClose }: { project: Project | null; onClose: () => void }) {
   const router = useRouter();
-  const { renameProject, duplicateProject, deleteProject, toast } = useStore();
+  const { renameProject, duplicateProject, deleteProject, toast, canCreateVideo } = useStore();
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState("");
   const [confirmDel, setConfirmDel] = useState(false);
@@ -26,7 +26,7 @@ export function ProjectActionsSheet({ project, onClose }: { project: Project | n
   const rows = [
     { id: "open", label: "Open in editor", Icon: FolderOpen, run: () => { onClose(); router.push(`/editor/${project.id}`); } },
     { id: "rename", label: "Rename", Icon: Pencil, run: () => setRenaming(true) },
-    { id: "duplicate", label: "Duplicate", Icon: Copy, run: () => { duplicateProject(project.id); toast("Project duplicated", "success"); onClose(); } },
+    { id: "duplicate", label: "Duplicate", Icon: Copy, run: () => { if (!canCreateVideo()) return; duplicateProject(project.id); toast("Project duplicated", "success"); onClose(); } },
     { id: "share", label: "Share", Icon: Share2, run: () => setSharing(true) },
     { id: "export", label: "Export", Icon: Download, run: () => { onClose(); router.push(`/export/${project.id}`); } },
     { id: "delete", label: "Delete", Icon: Trash2, danger: true, run: () => setConfirmDel(true) },

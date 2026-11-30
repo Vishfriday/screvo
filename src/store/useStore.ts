@@ -24,6 +24,7 @@ import { addPauses } from "@/lib/script";
 import { makeDemoProjects } from "@/data/demoProjects";
 import { chapterAccents } from "@/theme/tokens";
 import { removeSpan, restoreSpan, ensureSpanIds, spanTitle, type RemoveMeta } from "@/lib/removed";
+import { videosLeft, BETA_LIMIT_MESSAGE } from "@/lib/beta";
 
 const clone = <T,>(v: T): T =>
   typeof structuredClone === "function" ? structuredClone(v) : JSON.parse(JSON.stringify(v));
@@ -122,6 +123,10 @@ interface StoreState {
   setAspect: (id: string, aspect: "9:16" | "1:1" | "16:9") => void;
   /** the resolution Screvo's own recorder aims for, kept across sessions */
   captureQuality: QualityId;
+  /** videos ever made on this install, for the beta limit; deleting does not lower it */
+  videosCreated: number;
+  /** false (and says why) when this install has used up its beta videos */
+  canCreateVideo: () => boolean;
   setCaptureQuality: (q: QualityId) => void;
   /** skips the decorative motion — ripples, pulses, eased pushes */
   reduceMotion: boolean;
@@ -712,6 +717,12 @@ export const useStore = create<StoreState>()(
           }),
 
         captureQuality: DEFAULT_QUALITY,
+        videosCreated: 0,
+        canCreateVideo: () => {
+          if (videosLeft(get().videosCreated) > 0) return true;
+          get().toast(BETA_LIMIT_MESSAGE, "error");
+          return false;
+        },
         setCaptureQuality: (q) => set({ captureQuality: q }),
 
         reduceMotion: false,
@@ -769,7 +780,7 @@ export const useStore = create<StoreState>()(
               tone: "Conversational",
             },
           };
-          set({ projects: [base, ...get().projects] });
+          set({ projects: [base, ...get().projects], videosCreated: get().videosCreated + 1 });
           return id;
         },
 
@@ -788,7 +799,7 @@ export const useStore = create<StoreState>()(
           copy.status = "draft";
           copy.createdAt = Date.now();
           copy.updatedAt = Date.now();
-          set({ projects: [copy, ...get().projects] });
+          set({ projects: [copy, ...get().projects], videosCreated: get().videosCreated + 1 });
           return copy.id;
         },
 
@@ -1479,6 +1490,7 @@ export const useStore = create<StoreState>()(
         projects: s.projects,
         keys: s.keys,
         captureQuality: s.captureQuality,
+        videosCreated: s.videosCreated,
         reduceMotion: s.reduceMotion,
         defaultAspect: s.defaultAspect,
       }),

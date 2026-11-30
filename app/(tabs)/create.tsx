@@ -18,6 +18,7 @@ import { adoptVideoFile } from "@/lib/files";
 import { makeDemoProjects } from "@/data/demoProjects";
 import type { Project } from "@/lib/types";
 import { colors } from "@/theme/tokens";
+import { BetaLimitReached, VideosLeftLine, useVideosLeft } from "@/components/BetaLimit";
 
 type Tab = "record" | "upload" | "import" | "template";
 type Phase = "idle" | "uploading" | "error-unsupported" | "error-failed" | "error-offline";
@@ -35,7 +36,8 @@ const DRIVE_FILES = [
 export default function Create() {
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string }>();
-  const { createProject, toast } = useStore();
+  const { createProject, toast, canCreateVideo } = useStore();
+  const left = useVideosLeft();
   const [tab, setTab] = useState<Tab>((params.tab as Tab) || "record");
   const [phase, setPhase] = useState<Phase>("idle");
   const [progress, setProgress] = useState(0);
@@ -131,6 +133,7 @@ export default function Create() {
 
   // Photos & videos — the OS media library, behind a real permission prompt.
   async function pickFromLibrary() {
+    if (!canCreateVideo()) return;
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
       setDevicePicker(false);
@@ -159,6 +162,7 @@ export default function Create() {
 
   // Any video file on the device — Files, Downloads, SD card or a cloud provider.
   async function pickFromFiles() {
+    if (!canCreateVideo()) return;
     const res = await DocumentPicker.getDocumentAsync({ type: "video/*", copyToCacheDirectory: true });
     if (res.canceled || !res.assets?.length) return;
     const a = res.assets[0];
@@ -174,6 +178,7 @@ export default function Create() {
   return (
     <Screen>
       <ScreenHeader title="Create" subtitle="Start a new Screvo project" />
+      <VideosLeftLine />
       <Segmented<Tab>
         value={tab}
         onChange={(t) => {
@@ -188,6 +193,11 @@ export default function Create() {
         ]}
       />
 
+      {/* once the beta videos are used up there is nothing here to start; an
+          upload already in flight was started inside the limit and finishes */}
+      {left === 0 && phase === "idle" ? (
+        <BetaLimitReached />
+      ) : (
       <Animated.View key={tab + phase} entering={FadeIn.duration(220)} style={{ marginTop: 20 }}>
         {phase === "error-unsupported" && (
           <ErrorState
@@ -324,6 +334,7 @@ export default function Create() {
           </Card>
         )}
       </Animated.View>
+      )}
 
       {/* device picker */}
       <Sheet open={devicePicker} onClose={() => setDevicePicker(false)} title="Choose a video" subtitle="From this device" size="sm">
