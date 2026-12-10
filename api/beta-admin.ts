@@ -35,7 +35,12 @@ export async function GET(request: Request) {
       FROM beta_signups
       ORDER BY created_at DESC
       LIMIT 5000`;
-    return json({ signups: rows });
+    // what AI clips have cost this month; the table appears with the first clip
+    const clips = await sql`
+      SELECT count(*) FILTER (WHERE status <> 'failed')::int AS made, coalesce(sum(cost), 0)::float AS spent
+      FROM beta_clips
+      WHERE created_at >= date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`.catch(() => []);
+    return json({ signups: rows, clips: clips[0] ?? { made: 0, spent: 0 } });
   } catch (e) {
     // Table not created yet: nobody has signed up.
     if ((e as { code?: string }).code === "42P01") return json({ signups: [] });

@@ -118,6 +118,8 @@
         <div class="stat"><b id="sTotal">0</b><span>Total</span></div>
         <div class="stat"><b id="sWeek">0</b><span>Last 7 days</span></div>
         <div class="stat"><b id="sPhone">0</b><span>Shared a phone</span></div>
+        <div class="stat"><b id="sClips">0</b><span>AI clips this month</span></div>
+        <div class="stat"><b id="sSpent">$0.00</b><span>Clip cost this month</span></div>
       </div>
     </div>
 
@@ -227,6 +229,9 @@
       if (!res.b.signups) { $("appErr").textContent = res.b.error || "Couldn't load sign-ups. Try Refresh."; return; }
       setToken(token);
       all = res.b.signups;
+      var clips = res.b.clips || { made: 0, spent: 0 };
+      $("sClips").textContent = clips.made;
+      $("sSpent").textContent = "$" + Number(clips.spent).toFixed(2);
       $("login").hidden = true;
       $("app").hidden = false;
       render();

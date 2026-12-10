@@ -1,5 +1,5 @@
 import React from "react";
-import { Modal, View, Text, StyleSheet, Pressable, ScrollView, useWindowDimensions } from "react-native";
+import { Modal, View, Text, StyleSheet, Pressable, ScrollView, Keyboard, Platform, TextInput, Dimensions, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -37,13 +37,54 @@ export function Sheet({
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const maxH = height * heightFactor[size];
+  // the app draws edge to edge, so the window no longer shrinks for the
+  // keyboard: lift the sheet by the keyboard's height ourselves, or a text box
+  // low in a panel ends up underneath it
+  const [kb, setKb] = React.useState(0);
+  React.useEffect(() => {
+    if (!open) return;
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", (e) =>
+      // the reported height leaves out the navigation bar the sheet also
+      // reaches under, so measure from the bottom of the screen instead
+      setKb(Math.max(e.endCoordinates.height, Dimensions.get("screen").height - e.endCoordinates.screenY)),
+    );
+    const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setKb(0));
+    return () => {
+      show.remove();
+      hide.remove();
+      setKb(0);
+    };
+  }, [open]);
+  const maxH = Math.min(height * heightFactor[size], height - kb - insets.top - 12);
+
+  // the body shrinks after the box was focused, so nothing scrolls it back
+  // into sight on its own: once the sheet has settled above the keyboard,
+  // bring the focused box up
+  const scrollRef = React.useRef<ScrollView>(null);
+  const offset = React.useRef(0);
+  React.useEffect(() => {
+    if (!kb) return;
+    const t = setTimeout(() => {
+      const input = TextInput.State.currentlyFocusedInput() as any;
+      const sv = scrollRef.current as any;
+      if (!input?.measureInWindow || !sv?.measureInWindow) return;
+      sv.measureInWindow((_x: number, svY: number, _w: number, svH: number) => {
+        input.measureInWindow((_ix: number, y: number, _iw: number, h: number) => {
+          const below = y + h + 24 - (svY + svH);
+          const above = svY - y + 12;
+          if (below > 0) sv.scrollTo({ y: offset.current + below, animated: true });
+          else if (above > 0) sv.scrollTo({ y: Math.max(0, offset.current - above), animated: true });
+        });
+      });
+    }, 80);
+    return () => clearTimeout(t);
+  }, [kb]);
 
   return (
     <Modal visible={open} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       {/* a Modal is its own native view tree, outside the app's gesture root,
           so a pinch or drag inside a sheet needs this to be seen at all */}
-      <GestureHandlerRootView style={styles.root}>
+      <GestureHandlerRootView style={[styles.root, { paddingBottom: kb }]}>
         {!peek && (
           <AnimatedPressable
             entering={FadeIn.duration(180)}
@@ -81,6 +122,9 @@ export function Sheet({
             </View>
             {preview ? <View style={{ paddingHorizontal: 20, paddingBottom: 12 }}>{preview}</View> : null}
             <ScrollView
+              ref={scrollRef}
+              onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)}
+              scrollEventThrottle={32}
               style={{ flexShrink: 1 }}
               // the navigation bar overlaps the bottom of the sheet, so the last
               // control in a panel without a footer would sit underneath it and

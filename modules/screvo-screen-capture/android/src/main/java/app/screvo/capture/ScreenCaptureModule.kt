@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
+import android.net.Uri
 import android.os.Build
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
@@ -163,6 +164,45 @@ class ScreenCaptureModule : Module() {
       } catch (e: Throwable) {
         android.util.Log.e("ScrevoCut", "denoise preview failed", e)
         promise.reject(CaptureUnavailableException(e.message ?: "That sample could not be cleaned"))
+      }
+    }
+
+    /** A video file's length and its size as seen on screen. */
+    AsyncFunction("mediaInfo") { uri: String ->
+      val info = ClipJoiner.info(Uri.parse(uri).path ?: uri)
+      mapOf("durationSec" to info.durationSec, "width" to info.width, "height" to info.height)
+    }
+
+    Function("joinProgress") { ClipJoiner.progress }
+
+    /** Re-encodes a recording and a generated clip into one file, the clip first or last. */
+    AsyncFunction("joinClips") { mainUri: String, clipUri: String, where: String, mainEndSec: Double?, promise: Promise ->
+      fun fail(e: Throwable) {
+        android.util.Log.e("ScrevoJoin", "join failed", e)
+        promise.reject(CaptureUnavailableException(e.message ?: "The clip could not be added"))
+      }
+      try {
+        val context = appContext.reactContext ?: throw CaptureUnavailableException("No app context")
+        val main = File(Uri.parse(mainUri).path ?: mainUri)
+        val clip = File(Uri.parse(clipUri).path ?: clipUri)
+        if (!main.exists()) throw CaptureUnavailableException("The recording file is gone")
+        if (!clip.exists()) throw CaptureUnavailableException("The generated clip is gone")
+        val dir = File(context.filesDir, "joined").apply { mkdirs() }
+        val out = File(dir, "joined_${System.currentTimeMillis()}.mp4")
+        ClipJoiner.join(context.applicationContext, main.path, clip.path, where == "start", mainEndSec, out) { result ->
+          result.fold(
+            { file ->
+              try {
+                promise.resolve(mapOf("uri" to "file://${file.absolutePath}", "durationSec" to ClipJoiner.info(file.path).durationSec))
+              } catch (e: Throwable) {
+                fail(e)
+              }
+            },
+            ::fail,
+          )
+        }
+      } catch (e: Throwable) {
+        fail(e)
       }
     }
 

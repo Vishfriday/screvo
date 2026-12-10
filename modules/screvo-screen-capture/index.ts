@@ -47,6 +47,14 @@ interface ScrevoScreenCaptureModule {
     settings: DenoiseOptions,
   ): Promise<{ uri: string; durationSec: number }>;
   saveToGallery(fileUri: string, displayName: string): Promise<{ uri: string }>;
+  mediaInfo(uri: string): Promise<{ durationSec: number; width: number; height: number }>;
+  joinProgress(): number;
+  joinClips(
+    mainUri: string,
+    clipUri: string,
+    where: "start" | "end",
+    mainEndSec: number | null,
+  ): Promise<{ uri: string; durationSec: number }>;
 }
 
 const native = requireOptionalNativeModule<ScrevoScreenCaptureModule>("ScrevoScreenCapture");
@@ -197,5 +205,42 @@ export function canExportCut(): boolean {
     return typeof native?.exportCut === "function";
   } catch {
     return false;
+  }
+}
+
+/** Whether this build can join a generated clip onto a recording. */
+export function canJoinClips(): boolean {
+  try {
+    return typeof native?.joinClips === "function";
+  } catch {
+    return false;
+  }
+}
+
+export async function mediaInfo(uri: string): Promise<{ durationSec: number; width: number; height: number }> {
+  if (!native) throw new CaptureUnsupportedError();
+  return native.mediaInfo(uri);
+}
+
+/**
+ * Writes the recording and a clip into one new file at the recording's size,
+ * with the clip first or last. `mainEndSec` stops the recording early.
+ */
+export async function joinClips(
+  mainUri: string,
+  clipUri: string,
+  where: "start" | "end",
+  mainEndSec?: number,
+): Promise<{ uri: string; durationSec: number }> {
+  if (!native) throw new CaptureUnsupportedError();
+  return native.joinClips(mainUri, clipUri, where, mainEndSec ?? null);
+}
+
+/** 0..100 while `joinClips` is working. */
+export function joinProgress(): number {
+  try {
+    return native?.joinProgress() ?? 0;
+  } catch {
+    return 0;
   }
 }

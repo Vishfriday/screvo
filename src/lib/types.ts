@@ -245,6 +245,24 @@ export interface Project {
   shared?: boolean;
 }
 
+/** A clip being made, or already made, by a video generation model. */
+export interface GenJob {
+  /** also what the server knows it by, so it can be collected after a restart */
+  id: string;
+  kind: "intro" | "outro" | "video";
+  title: string;
+  model: string;
+  aspect: "9:16" | "1:1" | "16:9";
+  durationSec: number;
+  status: "running" | "ready" | "failed";
+  error?: string;
+  /** a failure worth asking about again: the clip itself may be fine */
+  canRecheck?: boolean;
+  /** the saved clip */
+  uri?: string;
+  createdAt: number;
+}
+
 export interface EditOp {
   id: string;
   label: string;

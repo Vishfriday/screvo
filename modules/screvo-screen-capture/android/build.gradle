@@ -33,4 +33,9 @@ repositories {
 dependencies {
   implementation project(':expo-modules-core')
   implementation "org.jetbrains.kotlin:kotlin-stdlib:${safeExtGet('kotlinVersion', '2.1.20')}"
+  // re-encodes a generated clip and a recording into one file; the version
+  // matches the Media3 that expo-video and expo-audio bring in
+  implementation "androidx.media3:media3-transformer:1.9.0"
+  implementation "androidx.media3:media3-effect:1.9.0"
+  implementation "androidx.media3:media3-common:1.9.0"
 }

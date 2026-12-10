@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { File, Paths } from "expo-file-system";
 import { createAudioPlayer, type AudioPlayer } from "expo-audio";
 import { kokoroVoiceFor } from "./voices";
@@ -64,6 +65,11 @@ export async function synthesizeSpeech(opts: {
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
     throw new Error(`Kokoro server returned ${res.status} ${detail.slice(0, 160)}`);
+  }
+  if (Platform.OS === "web") {
+    // there is no file system on the web: the clip lives as a blob URL, which
+    // the audio player and the preview both accept
+    return { uri: URL.createObjectURL(await res.blob()), duration: 0 };
   }
   const bytes = new Uint8Array(await res.arrayBuffer());
   const name = `vo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.mp3`;

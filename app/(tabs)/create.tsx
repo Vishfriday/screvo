@@ -18,9 +18,10 @@ import { adoptVideoFile } from "@/lib/files";
 import { makeDemoProjects } from "@/data/demoProjects";
 import type { Project } from "@/lib/types";
 import { colors } from "@/theme/tokens";
+import { ClipList, GenerateForm } from "@/components/Generate";
 import { BetaLimitReached, VideosLeftLine, useVideosLeft } from "@/components/BetaLimit";
 
-type Tab = "record" | "upload" | "import" | "template";
+type Tab = "record" | "upload" | "generate" | "import" | "template";
 type Phase = "idle" | "uploading" | "error-unsupported" | "error-failed" | "error-offline";
 /** what happens to the footage once it is in: AI analysis, or straight to the editor */
 type Handling = "analyse" | "edit";
@@ -188,6 +189,7 @@ export default function Create() {
         options={[
           { value: "record", label: "Record" },
           { value: "upload", label: "Upload" },
+          { value: "generate", label: "Generate" },
           { value: "import", label: "Import" },
           { value: "template", label: "Template" },
         ]}
@@ -290,6 +292,16 @@ export default function Create() {
                 <Text style={styles.altText}>Offline</Text>
               </Pressable>
             </View>
+          </View>
+        )}
+
+        {phase === "idle" && tab === "generate" && (
+          <View>
+            <Text style={{ color: colors.ink400, fontSize: 12, lineHeight: 18, marginBottom: 12 }}>
+              Describe a video and an AI model makes it. Open the result in the editor like any other footage.
+            </Text>
+            <ClipList />
+            <GenerateForm kinds={["video"]} />
           </View>
         )}
 

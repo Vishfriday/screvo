@@ -104,6 +104,15 @@ SELECT name, email, designation, company, phone, created_at
 FROM beta_signups ORDER BY created_at DESC;
 ```
 
+### AI clips
+
+[api/clips.ts](api/clips.ts) makes the app's generated intros, outros and scenes on
+Screvo's MuAPI account. Set `MUAPI_KEY` in Vercel and redeploy to switch it on. It
+only serves emails in `beta_signups`, and has two limits you can change there:
+
+- `CLIP_LIMIT`: clips per beta user (default 3; failed clips don't count)
+- `CLIP_BUDGET_USD`: most to spend per calendar month (default 20)
+
 ### Admin page
 
 `/beta/admin` ([public/beta-admin.html](public/beta-admin.html)) lists sign-ups with

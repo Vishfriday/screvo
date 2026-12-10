@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { View } from "react-native";
 import { useStore } from "@/store/useStore";
+import { resumeJobs } from "@/lib/generate/jobs";
 import { ToastHost } from "@/components/ui/Misc";
 import { colors } from "@/theme/tokens";
 
@@ -13,6 +14,13 @@ export default function RootLayout() {
   useEffect(() => {
     ensureSeed();
   }, [ensureSeed]);
+
+  // clips still being made when the app last closed are collected once the
+  // saved state is back
+  useEffect(() => {
+    if (useStore.persist.hasHydrated()) resumeJobs();
+    else return useStore.persist.onFinishHydration(resumeJobs);
+  }, []);
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.ink950 }}>

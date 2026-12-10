@@ -18,6 +18,7 @@ import type {
   MusicBed,
   AudioSettings,
   RemovedSpan,
+  GenJob,
 } from "@/lib/types";
 import type { AnalysisResult, TranscriptSegment } from "@/lib/analysis/types";
 import { addPauses } from "@/lib/script";
@@ -140,8 +141,17 @@ interface StoreState {
   applyDemoAnalysis: (id: string, result: AnalysisResult) => void;
 
   // ---- API keys and endpoints, kept on this device only
-  keys: { anthropic?: string; stt?: string; kokoro?: string; showui?: string; showuiToken?: string };
-  setKeys: (k: Partial<{ anthropic: string; stt: string; kokoro: string; showui: string; showuiToken: string }>) => void;
+  keys: { anthropic?: string; stt?: string; kokoro?: string; showui?: string; showuiToken?: string; };
+  setKeys: (k: Partial<StoreState["keys"]>) => void;
+
+  // ---- generated clips, shared by every project
+  /** the beta sign-up email clips are counted against */
+  betaEmail: string;
+  setBetaEmail: (email: string) => void;
+  genJobs: GenJob[];
+  addGenJob: (job: GenJob) => void;
+  patchGenJob: (id: string, patch: Partial<GenJob>) => void;
+  dropGenJob: (id: string) => void;
   createProject: (partial: Partial<Project> & { name: string }) => string;
   deleteProject: (id: string) => void;
   duplicateProject: (id: string) => string;
@@ -601,6 +611,14 @@ export const useStore = create<StoreState>()(
         keys: {},
         setKeys: (k) => set({ keys: { ...get().keys, ...k } }),
 
+        betaEmail: "",
+        setBetaEmail: (email) => set({ betaEmail: email }),
+        genJobs: [],
+        addGenJob: (job) => set({ genJobs: [job, ...get().genJobs] }),
+        patchGenJob: (id, patch) =>
+          set({ genJobs: get().genJobs.map((j) => (j.id === id ? { ...j, ...patch } : j)) }),
+        dropGenJob: (id) => set({ genJobs: get().genJobs.filter((j) => j.id !== id) }),
+
         setSegmentAudio: (segId, uri, dur) =>
           set({
             projects: get().projects.map((p) => {
@@ -861,6 +879,9 @@ export const useStore = create<StoreState>()(
             projects: copy,
             past: past.slice(0, -1),
             future: [current, ...get().future].slice(0, 50),
+            // undoing an added clip shortens the video; a playhead left past
+            // the new end shows nothing
+            playhead: Math.min(get().playhead, prev.durationSec ?? 0),
           });
           get().toast("Undone", "default");
         },
@@ -880,6 +901,7 @@ export const useStore = create<StoreState>()(
             projects: copy,
             past: [...get().past, current].slice(-50),
             future: future.slice(1),
+            playhead: Math.min(get().playhead, nextP.durationSec ?? 0),
           });
           get().toast("Redone", "default");
         },
@@ -1489,6 +1511,8 @@ export const useStore = create<StoreState>()(
       partialize: (s) => ({
         projects: s.projects,
         keys: s.keys,
+        genJobs: s.genJobs,
+        betaEmail: s.betaEmail,
         captureQuality: s.captureQuality,
         videosCreated: s.videosCreated,
         reduceMotion: s.reduceMotion,

@@ -5,7 +5,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import {
   Scissors, Ruler, Trash2, Gauge, Volume2, Crop, Type, Captions,
   Sparkles, Wand2, ZoomIn, Layers, ArrowLeftRight, Fingerprint, Droplet, Bot,
-  MousePointerClick, Shapes, BrainCircuit, MicVocal, Music, Clapperboard, Sparkle, Waves, ArchiveRestore,
+  MousePointerClick, Shapes, BrainCircuit, MicVocal, Music, Clapperboard, Sparkle, Waves, ArchiveRestore, WandSparkles,
 } from "lucide-react-native";
 import { useStore } from "@/store/useStore";
 import { colors } from "@/theme/tokens";
@@ -38,6 +38,7 @@ export function EditingToolbar() {
       : []),
     { id: "voice", label: "Ask AI", Icon: BrainCircuit, run: () => openPanel("voice"), primary: true },
     { id: "script", label: "Voice", Icon: MicVocal, run: () => openPanel("script"), accent: "#3FD1CC" },
+    { id: "generate", label: "Generate", Icon: WandSparkles, run: () => openPanel("generate"), accent: "#EDBF1B" },
     { id: "split", label: "Split", Icon: Scissors, run: () => splitClipAtPlayhead(), accent: "#5B5FD1" },
     { id: "trim", label: "Trim", Icon: Ruler, run: () => openPanel("trim") },
     { id: "delete", label: "Delete", Icon: Trash2, run: withClip((id) => deleteClip(id), "delete") },

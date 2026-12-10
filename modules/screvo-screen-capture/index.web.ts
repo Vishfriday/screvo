@@ -159,3 +159,19 @@ export async function denoisePreview(
 ): Promise<{ uri: string; durationSec: number }> {
   throw new ExportFeatureMissingError("Noise cancellation");
 }
+
+export function canJoinClips(): boolean {
+  return false;
+}
+
+export async function mediaInfo(): Promise<{ durationSec: number; width: number; height: number }> {
+  throw new CaptureUnsupportedError();
+}
+
+export async function joinClips(): Promise<{ uri: string; durationSec: number }> {
+  throw new CaptureUnsupportedError();
+}
+
+export function joinProgress(): number {
+  return 0;
+}
