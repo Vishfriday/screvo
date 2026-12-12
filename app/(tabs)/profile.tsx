@@ -1,9 +1,9 @@
 import React, { useState } from "react";
-import { View, Text, StyleSheet, Pressable, TextInput } from "react-native";
+import { View, Text, StyleSheet, Pressable, TextInput, Linking } from "react-native";
 import { useRouter } from "expo-router";
 import {
   Building2, Sparkles, HardDrive, Video, FileText, Clock, LayoutGrid,
-  Palette, Mic2, CreditCard, Settings, HelpCircle, ChevronRight, RotateCcw,
+  Palette, Mic2, CreditCard, Settings, HelpCircle, ChevronRight, RotateCcw, ShieldCheck, ScrollText,
 } from "lucide-react-native";
 import { Screen, ScreenHeader, SectionTitle, Card } from "@/components/ui/Screen";
 import { Sheet } from "@/components/ui/Sheet";
@@ -13,6 +13,7 @@ import { useStore } from "@/store/useStore";
 import { KOKORO_DEFAULT_ENDPOINT } from "@/lib/voice/tts";
 import { voicesOf, genderOf, swapGender, blurbFor, type VoiceGender } from "@/lib/voice/voices";
 import { colors } from "@/theme/tokens";
+import { SERVER } from "@/lib/generate/client";
 
 export default function Profile() {
   const keys = useStore((s) => s.keys);
@@ -197,7 +198,36 @@ export default function Profile() {
         <RotateCcw size={15} color={colors.ink300} />
         <Text style={{ color: colors.ink300, fontSize: 13, fontWeight: "700" }}>Reset demo data</Text>
       </Pressable>
-      <Text style={{ color: colors.ink600, fontSize: 11, textAlign: "center", marginTop: 12 }}>Screvo v1.0.0</Text>
+      <SectionTitle>About</SectionTitle>
+      <Card>
+        <Pressable onPress={() => Linking.openURL(`${SERVER}/vishtech`)} style={styles.accRow}>
+          <View style={styles.companyMark}>
+            <Text style={{ color: "#fff", fontWeight: "900", fontSize: 14 }}>V</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: "#fff", fontWeight: "700", fontSize: 14 }}>Screvo by VishTech</Text>
+            <Text style={{ color: colors.ink500, fontSize: 11 }}>Version 1.0.0 · beta</Text>
+          </View>
+          <ChevronRight size={16} color={colors.ink500} />
+        </Pressable>
+        {[
+          { id: "privacy", label: "Privacy Policy", Icon: ShieldCheck },
+          { id: "terms", label: "Terms of Use", Icon: ScrollText },
+        ].map(({ id, label, Icon }) => (
+          <Pressable
+            key={id}
+            onPress={() => Linking.openURL(`${SERVER}/${id}`)}
+            style={[styles.accRow, { borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.05)" }]}
+          >
+            <Icon size={18} color={colors.ink300} />
+            <Text style={{ flex: 1, color: "#fff", fontWeight: "700", fontSize: 14 }}>{label}</Text>
+            <ChevronRight size={16} color={colors.ink500} />
+          </Pressable>
+        ))}
+      </Card>
+      <Text style={{ color: colors.ink600, fontSize: 11, textAlign: "center", marginTop: 12 }}>
+        © 2026 VishTech · Screvo is a product of VishTech
+      </Text>
 
       {/* --- sheets --- */}
       <Sheet open={sheet === "voice"} onClose={() => setSheet(null)} title="Voice Settings" subtitle="Default narration voice">
@@ -320,6 +350,7 @@ function SaveBtn({ onPress, label = "Save" }: { onPress: () => void; label?: str
 
 const styles = StyleSheet.create({
   bigAvatar: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.brand, alignItems: "center", justifyContent: "center" },
+  companyMark: { width: 32, height: 32, borderRadius: 10, backgroundColor: colors.brand, alignItems: "center", justifyContent: "center" },
   proBadge: { backgroundColor: "rgba(237,191,27,0.2)", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   statGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 12 },
   keyInput: { borderWidth: 1, borderColor: "rgba(255,255,255,0.1)", backgroundColor: colors.ink800, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, color: "#fff", fontSize: 13 },

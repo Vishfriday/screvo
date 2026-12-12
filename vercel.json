@@ -6,6 +6,9 @@
   "rewrites": [
     { "source": "/beta", "destination": "/beta.html" },
     { "source": "/beta/admin", "destination": "/beta-admin.html" },
+    { "source": "/vishtech", "destination": "/vishtech.html" },
+    { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/terms", "destination": "/terms.html" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

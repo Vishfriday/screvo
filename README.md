@@ -4,6 +4,9 @@ Screvo turns a screen recording into a polished 9:16 product demo, tutorial or
 SOP: it finds the steps, writes and speaks the narration, and cuts the footage
 down to the parts worth showing.
 
+Screvo is a product of **VishTech**. The company page, privacy policy and terms
+live in `public/` (`/vishtech`, `/privacy`, `/terms` on the site).
+
 A full **native** React Native port of Screvo, built with **Expo SDK 57**
 (`expo@57.0.22`, React Native 0.86.3, React 19.2, Reanimated 4.5, expo-router 57).
 
